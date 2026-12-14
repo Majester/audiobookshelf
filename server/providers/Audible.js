@@ -118,6 +118,29 @@ class Audible {
   }
 
   /**
+   * Try the selected region first, then every other region
+   *
+   * @param {string} asin
+   * @param {string} region
+   * @param {number} timeout
+   * @returns {Promise<Object>}
+   */
+  async asinSearchAllRegions(asin, region, timeout) {
+    const item = await this.asinSearch(asin, region, timeout)
+    if (item) return item
+
+    const selected = region || 'us'
+    const others = Object.keys(this.regionMap).filter((r) => r !== selected)
+    Logger.info(`[Audible] ASIN ${asin} not found in region "${selected}", trying ${others.join(', ')}`)
+    const items = await Promise.all(others.map((r) => this.asinSearch(asin, r, timeout)))
+    const index = items.findIndex(Boolean)
+    if (index < 0) return null
+
+    Logger.info(`[Audible] ASIN ${asin} found in region "${others[index]}"`)
+    return { ...items[index], region: items[index].region || others[index] }
+  }
+
+  /**
    *
    * @param {string} title
    * @param {string} author
@@ -135,12 +158,12 @@ class Audible {
 
     let items = []
     if (asin && isValidASIN(asin.toUpperCase())) {
-      const item = await this.asinSearch(asin, region, timeout)
+      const item = await this.asinSearchAllRegions(asin, region, timeout)
       if (item) items.push(item)
     }
 
     if (!items.length && isValidASIN(title.toUpperCase())) {
-      const item = await this.asinSearch(title, region, timeout)
+      const item = await this.asinSearchAllRegions(title, region, timeout)
       if (item) items.push(item)
     }
 
