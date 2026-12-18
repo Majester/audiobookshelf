@@ -148,7 +148,23 @@ class Audnexus {
    * @param {string} region
    * @returns {Promise<Object>}
    */
-  getChaptersByASIN(asin, region) {
+  async getChaptersByASIN(asin, region) {
+    const chapters = await this.getChaptersByASINInRegion(asin, region)
+    if (chapters) return chapters
+
+    // Not found in the selected region: try the others, nearest first
+    const selected = region || 'us'
+    const others = ['us', 'ca', 'uk', 'au', 'fr', 'de', 'jp', 'it', 'in', 'es'].filter((r) => r !== selected)
+    Logger.info(`[Audnexus] Chapters for ${asin} not found in "${selected}", trying ${others.join(', ')}`)
+    const results = await Promise.all(others.map((r) => this.getChaptersByASINInRegion(asin, r)))
+    const index = results.findIndex(Boolean)
+    if (index < 0) return null
+
+    Logger.info(`[Audnexus] Chapters for ${asin} found in region "${others[index]}"`)
+    return results[index]
+  }
+
+  getChaptersByASINInRegion(asin, region) {
     Logger.debug(`[Audnexus] Get chapters for ASIN ${asin}/${region}`)
 
     asin = encodeURIComponent(asin.toUpperCase())
